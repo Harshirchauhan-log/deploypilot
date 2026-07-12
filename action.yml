@@ -1,0 +1,39 @@
+name: DeployPilot
+description: Analyze CI/CD deployment evidence and comment deployment risk on pull requests.
+inputs:
+  results-dir:
+    description: Folder containing deploypilot-results files.
+    required: false
+    default: deploypilot-results
+  config:
+    description: DeployPilot config file.
+    required: false
+    default: deploypilot.yml
+  github-token:
+    description: GitHub token for PR comments.
+    required: true
+outputs:
+  risk-level:
+    description: Computed risk level.
+    value: ${{ steps.analyze.outputs.risk-level }}
+  risk-score:
+    description: Computed risk score.
+    value: ${{ steps.analyze.outputs.risk-score }}
+  report-json:
+    description: Path to JSON report.
+    value: ${{ steps.analyze.outputs.report-json }}
+  report-md:
+    description: Path to Markdown report.
+    value: ${{ steps.analyze.outputs.report-md }}
+runs:
+  using: composite
+  steps:
+    - id: analyze
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        PYTHONPATH="${GITHUB_ACTION_PATH}:${PYTHONPATH}" python3 -m deploypilot.cli \
+          --results-dir "${{ inputs.results-dir }}" \
+          --config "${{ inputs.config }}" \
+          --github-token "$GITHUB_TOKEN"

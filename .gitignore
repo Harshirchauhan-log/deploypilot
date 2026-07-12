@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+deploypilot-report.md
+deploypilot-report.json

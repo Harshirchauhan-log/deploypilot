@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: python -m pip install pytest
+
+      - name: Unit and integration tests
+        run: python -m pytest
+
+      - name: CLI high-risk fixture exits 1
+        run: |
+          set +e
+          python -m deploypilot.cli \
+            --results-dir tests/fixtures/bad-readiness-probe/deploypilot-results \
+            --config tests/fixtures/bad-readiness-probe/deploypilot.yml \
+            --no-comment
+          code=$?
+          test "$code" -eq 1
+
+      - name: CLI medium-risk fixture exits 0
+        run: |
+          python -m deploypilot.cli \
+            --results-dir tests/fixtures/medium-vuln/deploypilot-results \
+            --config tests/fixtures/medium-vuln/deploypilot.yml \
+            --no-comment
+
+      - name: CLI works without PyYAML
+        run: |
+          python - <<'PY'
+          import sys
+
+          sys.modules["yaml"] = None
+          from deploypilot.cli import main
+
+          code = main([
+              "--results-dir", "tests/fixtures/medium-vuln/deploypilot-results",
+              "--config", "tests/fixtures/medium-vuln/deploypilot.yml",
+              "--no-comment",
+          ])
+          raise SystemExit(code)
+          PY
+
+  action-fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run local action on medium fixture
+        uses: ./
+        with:
+          results-dir: tests/fixtures/medium-vuln/deploypilot-results
+          config: tests/fixtures/medium-vuln/deploypilot.yml
+          github-token: ${{ secrets.GITHUB_TOKEN }}

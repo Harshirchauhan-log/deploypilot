@@ -1,0 +1,11 @@
+app:
+  name: demo-api
+  namespace: staging
+  deployment: demo-api
+
+policy:
+  fail_on: high
+  comment_on_pr: false
+
+ai:
+  provider: none
