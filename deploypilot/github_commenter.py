@@ -3,6 +3,9 @@ import os
 import urllib.request
 
 
+MARKER = "<!-- deploypilot-report -->"
+
+
 def pr_number(event_path=None):
     path = event_path or os.environ.get("GITHUB_EVENT_PATH")
     if not path:
@@ -20,15 +23,12 @@ def api_url(repo=None, number=None):
     return f"https://api.github.com/repos/{repo}/issues/{number}/comments"
 
 
-def post_comment(markdown, token):
-    number = pr_number()
-    url = api_url(number=number)
-    if not url or not token:
-        return False
-    body = json.dumps({"body": markdown}).encode()
+def _request(url, token, method="GET", body=None):
+    data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(
         url,
-        data=body,
+        data=data,
+        method=method,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
@@ -36,5 +36,20 @@ def post_comment(markdown, token):
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with urllib.request.urlopen(req, timeout=10):
-        return True
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        raw = resp.read().decode()
+        return json.loads(raw) if raw else {}
+
+
+def post_comment(markdown, token):
+    number = pr_number()
+    url = api_url(number=number)
+    if not url or not token:
+        return False
+    body = f"{MARKER}\n{markdown}"
+    for comment in _request(url, token):
+        if MARKER in comment.get("body", ""):
+            _request(comment["url"], token, method="PATCH", body={"body": body})
+            return True
+    _request(url, token, method="POST", body={"body": body})
+    return True

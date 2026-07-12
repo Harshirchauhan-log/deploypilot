@@ -59,29 +59,36 @@ def analyze(first, second):
         _finding(findings, "high_cve", f"{high} high container vulnerabilities", "medium", min(high * 15, 45), "trivy.json", f"HIGH={high}")
         floors.append("medium")
 
-    raw = evidence["raw"].lower()
+    kube_text_parts = []
     for finding in evidence.get("kube_linter", []):
         if finding.get("privileged"):
-            raw += "\nprivileged true"
+            kube_text_parts.append("privileged true")
         if finding.get("missing_limits"):
-            raw += "\nno resources requests/limits"
+            kube_text_parts.append("no resources requests/limits")
         if finding.get("missing_readiness"):
-            raw += "\nreadinessprobe not found"
+            kube_text_parts.append("readinessprobe not found")
         if finding.get("latest"):
-            raw += "\nimage: latest"
+            kube_text_parts.append("image: latest")
         check = str(finding.get("Check", finding.get("check", ""))).lower()
         message = str(finding.get("message", finding.get("Diagnostic", {}).get("Message", "")))
-        raw += "\n" + check + "\n" + message.lower()
-    if "privileged" in raw and "true" in raw:
+        kube_text_parts.extend([check, message.lower()])
+    kube_text = "\n".join(kube_text_parts)
+    if "privileged true" in kube_text or "privileged-container" in kube_text or "privileged mode" in kube_text:
         _finding(findings, "privileged_container", "Privileged container finding", "high", 60, "kube-linter.json", "privileged container")
         floors.append("high")
-    if "no resources requests/limits" in raw or "unset cpu requirements" in raw or "unset memory requirements" in raw:
+    if (
+        "no resources requests/limits" in kube_text
+        or "unset-cpu-requirements" in kube_text
+        or "unset-memory-requirements" in kube_text
+        or "unset cpu requirements" in kube_text
+        or "unset memory requirements" in kube_text
+    ):
         _finding(findings, "missing_resources", "Missing CPU or memory limits", "medium", 20, "kube-linter.json", "resource limits missing")
         floors.append("medium")
-    if "no readinessprobe" in raw or "readinessprobe not found" in raw:
+    if "no readinessprobe" in kube_text or "readinessprobe not found" in kube_text:
         _finding(findings, "missing_readiness_probe", "Missing readiness probe", "medium", 20, "kube-linter.json", "readiness probe missing")
         floors.append("medium")
-    if "image: latest" in raw or ":latest" in raw:
+    if "image: latest" in kube_text or ":latest" in kube_text:
         _finding(findings, "latest_tag", "Image tag is latest", "medium", 20, "kube-linter.json", "latest image tag")
         floors.append("medium")
 
@@ -90,6 +97,8 @@ def analyze(first, second):
 
     score = sum(f["score"] for f in findings)
     level = _max_level([_level(score)] + floors)
+    if level == "critical" and not any(f["id"] == "critical_cve" for f in findings):
+        level = "high"
     fail_on = config["policy"]["fail_on"]
     decision = "allow"
     if fail_on != "none" and LEVEL_ORDER[level] >= LEVEL_ORDER[fail_on]:

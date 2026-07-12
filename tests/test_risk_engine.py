@@ -40,9 +40,16 @@ def test_high_vulnerability_is_medium_risk():
 
 def test_missing_resource_limits_is_medium_risk():
     config, evidence, _ = _risk("clean")
-    evidence["raw"] += " no resources requests/limits"
+    evidence["kube_linter"] = [{"Check": "unset-cpu-requirements", "Diagnostic": {"Message": "container has no cpu request"}}]
     risk = analyze(config, evidence)
     assert risk["level"] == "medium"
+
+
+def test_medium_warnings_do_not_escalate_rollout_to_critical():
+    config, evidence, _ = _risk("bad-readiness-probe")
+    evidence["trivy"] = {"high": 3, "critical": 0}
+    risk = analyze(config, evidence)
+    assert risk["level"] == "high"
 
 
 def test_fail_on_none_passes_high_risk():
