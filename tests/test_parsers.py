@@ -44,6 +44,11 @@ def test_trivy_counts_parse():
     assert evidence["trivy"] == {"high": 1, "critical": 0}
 
 
+def test_kube_linter_ignores_check_catalog():
+    evidence = read_evidence(f"{FIXTURES}/bad-readiness-probe/deploypilot-results")
+    assert evidence["kube_linter"] == []
+
+
 def test_readiness_probe_404_detected():
     evidence = read_evidence(f"{FIXTURES}/bad-readiness-probe/deploypilot-results")
     assert evidence["probe_failed"] is True

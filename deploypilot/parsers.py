@@ -40,7 +40,7 @@ def _trivy_counts(doc):
 def _kube_findings(doc):
     if isinstance(doc, list):
         return doc
-    for key in ("Checks", "Reports", "Findings", "diagnostics"):
+    for key in ("Reports", "Findings", "diagnostics"):
         val = doc.get(key)
         if isinstance(val, list):
             return val

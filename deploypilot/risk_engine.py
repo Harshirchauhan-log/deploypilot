@@ -69,7 +69,9 @@ def analyze(first, second):
             raw += "\nreadinessprobe not found"
         if finding.get("latest"):
             raw += "\nimage: latest"
-        raw += "\n" + str(finding.get("message", ""))
+        check = str(finding.get("Check", finding.get("check", ""))).lower()
+        message = str(finding.get("message", finding.get("Diagnostic", {}).get("Message", "")))
+        raw += "\n" + check + "\n" + message.lower()
     if "privileged" in raw and "true" in raw:
         _finding(findings, "privileged_container", "Privileged container finding", "high", 60, "kube-linter.json", "privileged container")
         floors.append("high")
